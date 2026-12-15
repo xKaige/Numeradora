@@ -87,6 +87,15 @@ svg#pv.zoomed{cursor:grab}svg#pv.panning{cursor:grabbing}
     </div>
     <p class="hint" id="bginfo"></p>
   </div>
+  <div class="box" id="repbox" hidden>
+    <h2>Reparto para cortar y apilar</h2>
+    <div class="g g3">
+      <label>Primer número<input id="rs" type="number"></label>
+      <label>Cantidad total<input id="rt" type="number" min="1"></label>
+      <label>Por pose<input id="rp" readonly tabindex="-1"></label>
+    </div>
+    <p class="hint" id="rlist"></p>
+  </div>
   <div class="box">
     <div class="fh"><h2 style="margin:0">Campos</h2><button id="add">+ Agregar campo</button></div>
     <div id="fl"></div>
@@ -123,6 +132,7 @@ try{const s=JSON.parse(localStorage.getItem('numerador'));if(s&&s.fields)S=s}cat
 const save=()=>{try{localStorage.setItem('numerador',JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 let sel=0, done=new Set(), V=null, lastWH='';
+const col=(f,i)=>COLS[(f.g?f.g-1:i)%COLS.length];
 
 const txt=(f,n)=>f.prefix+String(n).padStart(+f.pad||0,'0');
 const total=()=>Math.max(0,...S.fields.map(f=>Math.max(0,f.end-f.start+1)));
@@ -130,8 +140,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 function renderFields(){
   $('fl').innerHTML=S.fields.map((f,i)=>`
-  <div class="fld ${i===sel?'sel':''}" style="--c:${COLS[i]}" data-f="${i}">
-    <div class="fh"><span>Campo ${i+1}</span><button data-del="${i}">Quitar</button></div>
+  <div class="fld ${i===sel?'sel':''}" style="--c:${col(f,i)}" data-f="${i}">
+    <div class="fh"><span>Campo ${i+1}${f.g?` · marca #${f.g}`:''}</span><button data-del="${i}">Quitar</button></div>
     <div class="g">
       <label>Desde<input type="number" data-k="start" value="${f.start}"></label>
       <label>Hasta<input type="number" data-k="end" value="${f.end}"></label>
@@ -145,7 +155,7 @@ function renderFields(){
       <label>Color<input type="color" data-k="color" value="${f.color}" style="padding:2px;height:38px"></label>
     </div>
   </div>`).join('');
-  $('add').disabled=S.fields.length>=10;
+  $('add').disabled=S.fields.length>=40;
 }
 
 function renderPage(){
@@ -166,7 +176,7 @@ function preview(){
     const x=+f.x+ +S.ox, y=+f.y+ +S.oy, F=FONTS[f.font]||FONTS.Helvetica;
     return `<g data-drag="${i}" style="cursor:move" transform="rotate(${-f.rot} ${x} ${y})">
       <text x="${x}" y="${y}" font-size="${f.size/MM}" font-family="${F[1]}" font-weight="${F[2]}" fill="${f.color}">${esc(txt(f,f.start))}</text>
-      <circle cx="${x}" cy="${y}" r=".9" fill="${COLS[i]}"/></g>`}).join('');
+      <circle cx="${x}" cy="${y}" r=".9" fill="${col(f,i)}"/></g>`}).join('');
   const t=total(), nb=Math.ceil(t/S.batch)||0;
   $('sh').textContent=t.toLocaleString('es-AR');$('st').textContent=nb;
   $('sk').textContent=kb((BG&&$('bgon').checked?BG.size:0)+Math.min(t,S.batch)*(300+12*S.fields.length)+3000);
@@ -179,15 +189,17 @@ function preview(){
 $('fl').addEventListener('input',e=>{
   const k=e.target.dataset.k;if(!k)return;
   const i=+e.target.closest('[data-f]').dataset.f;
-  S.fields[i][k]=['prefix','font','color'].includes(k)?e.target.value:(+e.target.value||0);
+  const f=S.fields[i], v=['prefix','font','color'].includes(k)?e.target.value:(+e.target.value||0);f[k]=v;
+  // los campos de la misma marca (#1 talón y #1 cuerpo) comparten la numeración
+  if(f.g&&['start','end','pad','prefix'].includes(k))S.fields.forEach((o,j)=>{if(o.g===f.g&&j!==i){o[k]=v;const n=document.querySelector(`[data-f="${j}"] [data-k="${k}"]`);if(n)n.value=v}});
   done.clear();preview();
 });
 $('fl').addEventListener('click',e=>{
   const d=e.target.dataset.del;
-  if(d!==undefined){S.fields.splice(+d,1);sel=0;renderFields();done.clear();preview();return}
+  if(d!==undefined){S.fields.splice(+d,1);sel=0;applyRep();renderFields();done.clear();preview();return}
   const f=e.target.closest('[data-f]');if(f&&+f.dataset.f!==sel){sel=+f.dataset.f;document.querySelectorAll('.fld').forEach((n,i)=>n.classList.toggle('sel',i===sel))}
 });
-$('add').onclick=()=>{if(S.fields.length>=10)return;const l=S.fields[S.fields.length-1];
+$('add').onclick=()=>{if(S.fields.length>=40)return;const l=S.fields[S.fields.length-1];
   const f=nf();if(l){f.start=+l.end+1;f.end=+l.end+(l.end-l.start+1);f.y=Math.min(S.h-10,+l.y+30);f.x=l.x}
   S.fields.push(f);sel=S.fields.length-1;renderFields();done.clear();preview()};
 
@@ -261,7 +273,7 @@ $('test').onclick=async()=>{if(typeof PDFLib==='undefined')return;busy(true);
   try{download(await build(0,1,true),'numeracion_hoja_de_prueba.pdf')}catch(err){$('msg').textContent='Error: '+err.message}busy(false)};
 
 // fondo
-const BGHINT='JPG, PNG o PDF (por ejemplo, exportado desde Corel). Se ajusta a la hoja y se guarda una sola vez por tanda. Si numerás sobre papel ya impreso, destildá "Imprimir el fondo" y queda solo como guía en la vista previa.';
+const BGHINT='JPG, PNG o PDF. Se guarda una sola vez por tanda. Si el PDF tiene marcas #1, #2… escritas como texto (sin relleno o en blanco), la app crea los campos sola en esas posiciones, con su tamaño y giro. Mismo número = misma numeración (talón y cuerpo). Si numerás sobre papel ya impreso, destildá "Imprimir el fondo".';
 const kb=n=>n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';
 const loadJs=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('hace falta internet'));document.head.appendChild(s)});
 const loadImg=url=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error('imagen no válida'));i.src=url});
@@ -281,22 +293,53 @@ async function optimize(file){
   return{type:'jpg',bytes:await blobBytes(blob),url:await toUrl(blob),size:blob.size,px:`${c.width}×${c.height}`};
 }
 // PDF: va vectorial tal cual; solo se dibuja una imagen para la vista previa
-async function pdfPreview(bytes){
+// además busca las marcas #1, #2… (texto vivo) y devuelve su posición, tamaño y giro
+async function readPdf(bytes){
   if(!window.pdfjsLib){await loadJs('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
   const pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise, pg=await pdf.getPage(1), v=pg.getViewport({scale:1}), vp=pg.getViewport({scale:1200/v.width});
+  const [x0,y0,x1,y1]=pg.view, H=y1-y0, it=(await pg.getTextContent()).items.filter(i=>'str' in i), marks=[];
+  for(let i=0;i<it.length;i++){
+    let m=it[i].str.match(/#\s*(\d+)/);const t=it[i].transform;
+    if(!m&&/#\s*$/.test(it[i].str)&&it[i+1]){const n=it[i+1].str.match(/^\s*(\d+)/);if(n){m=[0,n[1]];i++}}
+    if(!m)continue;
+    const rot=((Math.round(Math.atan2(t[1],t[0])*180/Math.PI/90)*90)%360+360)%360;
+    marks.push({g:+m[1],x:Math.round((t[4]-x0)/MM*10)/10,y:Math.round((H-(t[5]-y0))/MM*10)/10,size:Math.round(Math.hypot(t[0],t[1])*2)/2||12,rot});
+  }
   const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-  await pg.render({canvasContext:x,viewport:vp}).promise;return c.toDataURL('image/jpeg',.7);
+  await pg.render({canvasContext:x,viewport:vp}).promise;
+  return{url:c.toDataURL('image/jpeg',.7),marks,w:Math.round((x1-x0)/MM*10)/10,h:Math.round(H/MM*10)/10};
 }
+
+// reparto para cortar y apilar: cada pose (#1, #2…) recibe un bloque consecutivo
+const groups=()=>[...new Set(S.fields.filter(f=>f.g).map(f=>f.g))].sort((a,b)=>a-b);
+const fmtN=n=>n.toLocaleString('es-AR');
+function applyRep(){
+  const G=groups();$('repbox').hidden=!G.length;if(!G.length)return;
+  const r=S.rep||(S.rep={start:1,total:G.length*500}), per=Math.ceil(r.total/G.length), last=r.start+r.total-1;
+  for(const f of S.fields)if(f.g){const i=G.indexOf(f.g);f.start=r.start+i*per;f.end=Math.min(f.start+per-1,last)}
+  $('rs').value=r.start;$('rt').value=r.total;$('rp').value=fmtN(per);
+  $('rlist').textContent=G.map((g,i)=>`#${g}: ${fmtN(r.start+i*per)} a ${fmtN(Math.min(r.start+(i+1)*per-1,last))}`).join(' · ');
+}
+['rs','rt'].forEach(id=>$(id).addEventListener('input',e=>{const v=Math.round(+e.target.value)||0;
+  if(id==='rs')S.rep.start=v;else S.rep.total=Math.max(1,v);applyRep();renderFields();done.clear();preview()}));
 function bgInfo(){
   $('bgx').disabled=!BG;
   $('bginfo').textContent=!BG?BGHINT:BG.type==='pdf'
-    ?`PDF vectorial · ${kb(BG.size)}. Se imprime nítido a cualquier tamaño.`
+    ?`PDF vectorial · ${kb(BG.size)}. `+(BG.marks?`Se encontraron ${BG.marks} marcas en ${BG.poses} poses y se crearon los campos.`:'No tiene marcas #1, #2…: ubicá los campos a mano.')
     :`JPG ${BG.px} px · ${kb(BG.size)}${BG.size<BG.orig?` (el original pesaba ${kb(BG.orig)})`:''}.`;
 }
 $('bg').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;$('bginfo').textContent='Procesando…';
   try{
-    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){const bytes=await blobBytes(f);BG={type:'pdf',bytes,url:await pdfPreview(bytes),size:f.size,orig:f.size}}
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+      const bytes=await blobBytes(f), r=await readPdf(bytes);
+      BG={type:'pdf',bytes,url:r.url,size:f.size,orig:f.size,marks:r.marks.length};
+      S.w=r.w;S.h=r.h;renderPage();
+      if(r.marks.length){
+        S.fields=r.marks.sort((a,b)=>a.g-b.g||a.y-b.y||a.x-b.x).map(m=>({...nf(),x:m.x,y:m.y,rot:m.rot,size:m.size,prefix:'',color:'#000000',g:m.g}));
+        BG.poses=groups().length;S.rep={start:S.rep?S.rep.start:1,total:BG.poses*500};sel=0;applyRep();renderFields();
+      }
+    }
     else BG={...await optimize(f),orig:f.size};
     done.clear();bgInfo();preview();
   }catch(err){BG=null;bgInfo();$('bginfo').textContent='No se pudo leer el archivo ('+err.message+').'}
@@ -310,7 +353,7 @@ const setTema=t=>{document.documentElement.dataset.theme=t;try{localStorage.setI
 $('tema').onclick=e=>{const t=e.target.dataset.t;if(t)setTema(t)};
 setTema(document.documentElement.dataset.theme);
 
-renderPage();renderFields();bgInfo();preview();
+applyRep();renderPage();renderFields();bgInfo();preview();
 }
 </script>
 </body>
