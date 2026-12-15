@@ -43,7 +43,12 @@ main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px;p
 .fh button{min-height:30px;padding:4px 10px;font-size:12.5px}
 .prev{position:sticky;top:12px;align-self:start}
 @media(max-width:900px){.prev{position:static}}
-svg#pv{width:100%;height:calc(100vh - 340px);min-height:260px;display:block;background:var(--bg);border-radius:8px;touch-action:none}
+svg#pv{width:100%;height:calc(100vh - 360px);min-height:260px;display:block;background:var(--bg);border-radius:8px;touch-action:none;user-select:none;-webkit-user-select:none}
+svg#pv.zoomed{cursor:grab}svg#pv.panning{cursor:grabbing}
+.pvw{position:relative}
+.zb{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px}
+.zb button{min-height:32px;padding:4px 10px;border:0;background:transparent;font-size:15px}
+.zb span{min-width:48px;text-align:center;font-size:13px;color:var(--mut)}
 .stats{display:flex;gap:24px;flex-wrap:wrap;margin:12px 0}
 .stats b{font:600 26px 'Inter Tight',sans-serif;display:block}
 .stats span{color:var(--mut);font-size:12.5px}
@@ -91,7 +96,11 @@ svg#pv{width:100%;height:calc(100vh - 340px);min-height:260px;display:block;back
 <section class="prev">
   <div class="box">
     <h2>Vista previa: hoja 1</h2>
-    <svg id="pv"></svg>
+    <div class="pvw">
+      <svg id="pv"></svg>
+      <div class="zb"><button id="zout" aria-label="Alejar">−</button><span id="zl">100%</span><button id="zin" aria-label="Acercar">+</button><button id="zfit">Ajustar</button></div>
+    </div>
+    <p class="hint">Ruedita: zoom · Arrastrá el fondo para moverte · Doble clic: ajustar a la hoja</p>
     <div class="stats">
       <div><b id="sh">0</b><span>hojas en total</span></div>
       <div><b id="st">0</b><span>tandas</span></div>
@@ -113,7 +122,7 @@ let S={w:210,h:297,ox:0,oy:0,batch:500,fields:[{...nf(),x:150,y:25},{...nf(),x:1
 try{const s=JSON.parse(localStorage.getItem('numerador'));if(s&&s.fields)S=s}catch(e){}
 const save=()=>{try{localStorage.setItem('numerador',JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
-let sel=0, done=new Set();
+let sel=0, done=new Set(), V=null, lastWH='';
 
 const txt=(f,n)=>f.prefix+String(n).padStart(+f.pad||0,'0');
 const total=()=>Math.max(0,...S.fields.map(f=>Math.max(0,f.end-f.start+1)));
@@ -146,7 +155,8 @@ function renderPage(){
 
 function preview(){
   const {w,h}=S, svg=$('pv');
-  svg.setAttribute('viewBox',`-4 -4 ${w+8} ${h+8}`);
+  if(lastWH!==w+'x'+h){lastWH=w+'x'+h;V=null}
+  setVB();
   const grid=[];for(let x=10;x<w;x+=10)grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${h}"/>`);for(let y=10;y<h;y+=10)grid.push(`<line x1="0" y1="${y}" x2="${w}" y2="${y}"/>`);
   svg.innerHTML=`<rect width="${w}" height="${h}" fill="#fff" stroke="#999" stroke-width=".4"/>
   ${BG?`<image href="${BG.url}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" opacity="${$('bgon').checked?1:.3}"/>`:''}
@@ -187,13 +197,29 @@ $('fmt').onchange=e=>{if(e.target.value!=='c'){[S.w,S.h]=e.target.value.split('x
   const v=+e.target.value;if(id==='pw')S.w=v||1;if(id==='ph')S.h=v||1;if(id==='bs')S.batch=Math.max(1,Math.round(v)||1);if(id==='ox')S.ox=v||0;if(id==='oy')S.oy=v||0;
   if(id==='pw'||id==='ph')$('fmt').value='c';done.clear();preview()}));
 
-// arrastrar en la vista previa
-let drag=null;
-$('pv').addEventListener('pointerdown',e=>{const g=e.target.closest('[data-drag]');if(!g)return;
-  const i=+g.dataset.drag, p=pt(e);drag={i,dx:S.fields[i].x-p.x,dy:S.fields[i].y-p.y};sel=i;$('pv').setPointerCapture(e.pointerId)});
-$('pv').addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e),f=S.fields[drag.i];
-  f.x=Math.round((p.x+drag.dx)*2)/2;f.y=Math.round((p.y+drag.dy)*2)/2;preview()});
-$('pv').addEventListener('pointerup',()=>{if(drag){drag=null;renderFields();done.clear()}});
+// zoom y desplazamiento de la vista previa
+const fit=()=>({x:-4,y:-4,w:S.w+8,h:S.h+8});
+function setVB(){const v=V||fit(),f=fit();$('pv').setAttribute('viewBox',`${v.x} ${v.y} ${v.w} ${v.h}`);
+  $('zl').textContent=Math.round(Math.min(f.w/v.w,f.h/v.h)*100)+'%';$('pv').classList.toggle('zoomed',!!V)}
+function zoomAt(p,k){const v=V||fit(),f=fit();let r=k;
+  if(v.w*r>f.w)r=f.w/v.w;if(v.w*r<f.w/25)r=f.w/25/v.w;
+  V={x:p.x-(p.x-v.x)*r,y:p.y-(p.y-v.y)*r,w:v.w*r,h:v.h*r};if(V.w>=f.w-.01)V=null;setVB()}
+const center=()=>{const v=V||fit();return{x:v.x+v.w/2,y:v.y+v.h/2}};
+$('pv').addEventListener('wheel',e=>{e.preventDefault();zoomAt(pt(e),e.deltaY<0?1/1.2:1.2)},{passive:false});
+$('zin').onclick=()=>zoomAt(center(),1/1.4);
+$('zout').onclick=()=>zoomAt(center(),1.4);
+$('zfit').onclick=()=>{V=null;setVB()};
+$('pv').addEventListener('dblclick',e=>{if(!e.target.closest('[data-drag]')){V=null;setVB()}});
+
+// arrastrar: sobre un número lo mueve, sobre el resto desplaza la vista
+let drag=null, pan=null;
+$('pv').addEventListener('pointerdown',e=>{const g=e.target.closest('[data-drag]');$('pv').setPointerCapture(e.pointerId);
+  if(g){const i=+g.dataset.drag, p=pt(e);drag={i,dx:S.fields[i].x-p.x,dy:S.fields[i].y-p.y};sel=i;return}
+  if(V){pan={sx:e.clientX,sy:e.clientY,v:{...V},a:$('pv').getScreenCTM().a};$('pv').classList.add('panning')}});
+$('pv').addEventListener('pointermove',e=>{
+  if(drag){const p=pt(e),f=S.fields[drag.i];f.x=Math.round((p.x+drag.dx)*2)/2;f.y=Math.round((p.y+drag.dy)*2)/2;preview();return}
+  if(pan){V={...pan.v,x:pan.v.x-(e.clientX-pan.sx)/pan.a,y:pan.v.y-(e.clientY-pan.sy)/pan.a};setVB()}});
+$('pv').addEventListener('pointerup',()=>{if(drag){drag=null;renderFields();done.clear()}if(pan){pan=null;$('pv').classList.remove('panning')}});
 function pt(e){const s=$('pv'),q=s.createSVGPoint();q.x=e.clientX;q.y=e.clientY;return q.matrixTransform(s.getScreenCTM().inverse())}
 
 // PDF
