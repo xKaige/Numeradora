@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Numerador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('numerador-tema')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<style>
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141416);--card:light-dark(#fff,#1e1e22);--ink:light-dark(#18181b,#ececef);--mut:light-dark(#6b6b72,#9a9aa3);--line:light-dark(#dcdcd8,#33333a);--acc:#e0115f;--acc2:light-dark(#fde7ef,#3a1424)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1{font:600 30px/1.05 'Inter Tight',sans-serif;margin:0}
+h2{font:600 16px/1.2 Inter,sans-serif;margin:0 0 10px}
+label{font-size:12.5px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+input,select{font:inherit;font-size:15px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{font:600 14px Inter,sans-serif;padding:10px 14px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:40px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:wait}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--card);border-bottom:1px solid var(--line);padding:16px 24px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+header p{margin:0;color:var(--mut);flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px;padding:6px 14px;font-weight:400;background:transparent}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
+:root[data-theme=dark] svg#pv{filter:brightness(.88)}
+@media(prefers-color-scheme:dark){:root[data-theme=auto] svg#pv{filter:brightness(.88)}}
+main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px;padding:20px 24px;max-width:1400px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.g{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fld{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;border-left:4px solid var(--c)}
+.fld.sel{background:var(--acc2)}
+.fh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600}
+.fh button{min-height:30px;padding:4px 10px;font-size:12.5px}
+.prev{position:sticky;top:12px;align-self:start}
+@media(max-width:900px){.prev{position:static}}
+svg#pv{width:100%;height:calc(100vh - 340px);min-height:260px;display:block;background:var(--bg);border-radius:8px;touch-action:none}
+.stats{display:flex;gap:24px;flex-wrap:wrap;margin:12px 0}
+.stats b{font:600 26px 'Inter Tight',sans-serif;display:block}
+.stats span{color:var(--mut);font-size:12.5px}
+#tandas{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:320px;overflow:auto}
+#tandas button{text-align:left;font-weight:400;font-size:13px}
+#tandas button.ok{border-color:#2a9d5c}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.hint{color:var(--mut);font-size:12.5px;margin:6px 0 0}
+#msg{min-height:20px;font-size:13px;color:var(--acc);margin-top:8px}
+</style>
+<header><h1>Numerador</h1><p>Numeración por tandas a PDF, lista para imprimir</p>
+<div class="seg" id="tema" role="group" aria-label="Tema"><button data-t="light">Claro</button><button data-t="dark">Oscuro</button><button data-t="auto">Auto</button></div></header>
+<main>
+<section>
+  <div class="box">
+    <h2>Hoja</h2>
+    <div class="g">
+      <label>Formato<select id="fmt"><option value="210x297">A4</option><option value="216x279">Carta</option><option value="216x356">Oficio</option><option value="148x210">A5</option><option value="320x450">SA3 / 32×45</option><option value="c">Personalizado</option></select></label>
+      <label>Ancho mm<input id="pw" type="number" step="0.1"></label>
+      <label>Alto mm<input id="ph" type="number" step="0.1"></label>
+      <label>Hojas/tanda<input id="bs" type="number" min="1"></label>
+    </div>
+    <div class="g g3" style="margin-top:8px">
+      <label>Corrección X mm<input id="ox" type="number" step="0.1"></label>
+      <label>Corrección Y mm<input id="oy" type="number" step="0.1"></label>
+      <label>&nbsp;<button id="test">Hoja de prueba</button></label>
+    </div>
+    <p class="hint">La corrección mueve todos los campos juntos. Sirve para calibrar si la impresora corre la impresión.</p>
+  </div>
+  <div class="box">
+    <h2>Fondo (opcional)</h2>
+    <input type="file" id="bg" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+    <div class="row" style="margin-top:8px;justify-content:space-between">
+      <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)"><input type="checkbox" id="bgon" checked style="width:20px;height:20px"> Imprimir el fondo</label>
+      <button id="bgx">Quitar fondo</button>
+    </div>
+    <p class="hint" id="bginfo"></p>
+  </div>
+  <div class="box">
+    <div class="fh"><h2 style="margin:0">Campos</h2><button id="add">+ Agregar campo</button></div>
+    <div id="fl"></div>
+    <p class="hint">Posición en mm desde la esquina superior izquierda hasta el inicio del número (sobre la línea de base). También podés arrastrar los números en la vista previa.</p>
+  </div>
+</section>
+<section class="prev">
+  <div class="box">
+    <h2>Vista previa: hoja 1</h2>
+    <svg id="pv"></svg>
+    <div class="stats">
+      <div><b id="sh">0</b><span>hojas en total</span></div>
+      <div><b id="st">0</b><span>tandas</span></div>
+      <div><b id="sk">0</b><span>peso aprox. por tanda</span></div>
+    </div>
+    <h2>Generar PDF por tanda</h2>
+    <div id="tandas"></div>
+    <div id="msg"></div>
+  </div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+{
+const MM=72/25.4, COLS=['#e0115f','#1f77d0','#2a9d5c','#e8890c','#7b4fd6','#0aa5a5','#c23d2a','#5a6b2a','#b0349a','#444'];
+const FONTS={Helvetica:['Helvetica','Arial,sans-serif','normal'],HelveticaBold:['Helvetica negrita','Arial,sans-serif','bold'],Courier:['Courier','Courier New,monospace','normal'],CourierBold:['Courier negrita','Courier New,monospace','bold'],TimesRoman:['Times','Times New Roman,serif','normal']};
+const nf=()=>({x:20,y:20,rot:0,start:1,end:500,pad:5,prefix:'N° ',size:14,font:'Helvetica',color:'#c00000'});
+let S={w:210,h:297,ox:0,oy:0,batch:500,fields:[{...nf(),x:150,y:25},{...nf(),x:150,y:170,start:501,end:1000}]};
+try{const s=JSON.parse(localStorage.getItem('numerador'));if(s&&s.fields)S=s}catch(e){}
+const save=()=>{try{localStorage.setItem('numerador',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+let sel=0, done=new Set();
+
+const txt=(f,n)=>f.prefix+String(n).padStart(+f.pad||0,'0');
+const total=()=>Math.max(0,...S.fields.map(f=>Math.max(0,f.end-f.start+1)));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function renderFields(){
+  $('fl').innerHTML=S.fields.map((f,i)=>`
+  <div class="fld ${i===sel?'sel':''}" style="--c:${COLS[i]}" data-f="${i}">
+    <div class="fh"><span>Campo ${i+1}</span><button data-del="${i}">Quitar</button></div>
+    <div class="g">
+      <label>Desde<input type="number" data-k="start" value="${f.start}"></label>
+      <label>Hasta<input type="number" data-k="end" value="${f.end}"></label>
+      <label>Dígitos<input type="number" min="0" max="10" data-k="pad" value="${f.pad}"></label>
+      <label>Prefijo<input data-k="prefix" value="${esc(f.prefix)}"></label>
+      <label>X mm<input type="number" step="0.5" data-k="x" value="${f.x}"></label>
+      <label>Y mm<input type="number" step="0.5" data-k="y" value="${f.y}"></label>
+      <label>Giro<select data-k="rot">${[0,90,180,270].map(r=>`<option value="${r}" ${+f.rot===r?'selected':''}>${r}°</option>`).join('')}</select></label>
+      <label>Tamaño pt<input type="number" step="0.5" data-k="size" value="${f.size}"></label>
+      <label style="grid-column:span 3">Tipografía<select data-k="font">${Object.entries(FONTS).map(([k,v])=>`<option value="${k}" ${f.font===k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+      <label>Color<input type="color" data-k="color" value="${f.color}" style="padding:2px;height:38px"></label>
+    </div>
+  </div>`).join('');
+  $('add').disabled=S.fields.length>=10;
+}
+
+function renderPage(){
+  $('pw').value=S.w;$('ph').value=S.h;$('bs').value=S.batch;$('ox').value=S.ox;$('oy').value=S.oy;
+  const k=`${S.w}x${S.h}`;$('fmt').value=[...$('fmt').options].some(o=>o.value===k)?k:'c';
+}
+
+function preview(){
+  const {w,h}=S, svg=$('pv');
+  svg.setAttribute('viewBox',`-4 -4 ${w+8} ${h+8}`);
+  const grid=[];for(let x=10;x<w;x+=10)grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${h}"/>`);for(let y=10;y<h;y+=10)grid.push(`<line x1="0" y1="${y}" x2="${w}" y2="${y}"/>`);
+  svg.innerHTML=`<rect width="${w}" height="${h}" fill="#fff" stroke="#999" stroke-width=".4"/>
+  ${BG?`<image href="${BG.url}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" opacity="${$('bgon').checked?1:.3}"/>`:''}
+  <g stroke="#000" stroke-opacity=".06" stroke-width=".3">${grid.join('')}</g>`+
+  S.fields.map((f,i)=>{
+    if(f.end<f.start)return '';
+    const x=+f.x+ +S.ox, y=+f.y+ +S.oy, F=FONTS[f.font]||FONTS.Helvetica;
+    return `<g data-drag="${i}" style="cursor:move" transform="rotate(${-f.rot} ${x} ${y})">
+      <text x="${x}" y="${y}" font-size="${f.size/MM}" font-family="${F[1]}" font-weight="${F[2]}" fill="${f.color}">${esc(txt(f,f.start))}</text>
+      <circle cx="${x}" cy="${y}" r=".9" fill="${COLS[i]}"/></g>`}).join('');
+  const t=total(), nb=Math.ceil(t/S.batch)||0;
+  $('sh').textContent=t.toLocaleString('es-AR');$('st').textContent=nb;
+  $('sk').textContent=kb((BG&&$('bgon').checked?BG.size:0)+Math.min(t,S.batch)*(300+12*S.fields.length)+3000);
+  $('tandas').innerHTML=Array.from({length:nb},(_,b)=>{const a=b*S.batch+1,z=Math.min(t,(b+1)*S.batch);
+    return `<button data-b="${b}" class="${done.has(b)?'ok':''}">${done.has(b)?'✓ ':''}Tanda ${b+1}<br><span style="color:var(--mut)">hojas ${a}–${z}</span></button>`}).join('');
+  save();
+}
+
+// edición de campos
+$('fl').addEventListener('input',e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  const i=+e.target.closest('[data-f]').dataset.f;
+  S.fields[i][k]=['prefix','font','color'].includes(k)?e.target.value:(+e.target.value||0);
+  done.clear();preview();
+});
+$('fl').addEventListener('click',e=>{
+  const d=e.target.dataset.del;
+  if(d!==undefined){S.fields.splice(+d,1);sel=0;renderFields();done.clear();preview();return}
+  const f=e.target.closest('[data-f]');if(f&&+f.dataset.f!==sel){sel=+f.dataset.f;document.querySelectorAll('.fld').forEach((n,i)=>n.classList.toggle('sel',i===sel))}
+});
+$('add').onclick=()=>{if(S.fields.length>=10)return;const l=S.fields[S.fields.length-1];
+  const f=nf();if(l){f.start=+l.end+1;f.end=+l.end+(l.end-l.start+1);f.y=Math.min(S.h-10,+l.y+30);f.x=l.x}
+  S.fields.push(f);sel=S.fields.length-1;renderFields();done.clear();preview()};
+
+// hoja
+$('fmt').onchange=e=>{if(e.target.value!=='c'){[S.w,S.h]=e.target.value.split('x').map(Number);renderPage();preview()}};
+['pw','ph','bs','ox','oy'].forEach(id=>$(id).addEventListener('input',e=>{
+  const v=+e.target.value;if(id==='pw')S.w=v||1;if(id==='ph')S.h=v||1;if(id==='bs')S.batch=Math.max(1,Math.round(v)||1);if(id==='ox')S.ox=v||0;if(id==='oy')S.oy=v||0;
+  if(id==='pw'||id==='ph')$('fmt').value='c';done.clear();preview()}));
+
+// arrastrar en la vista previa
+let drag=null;
+$('pv').addEventListener('pointerdown',e=>{const g=e.target.closest('[data-drag]');if(!g)return;
+  const i=+g.dataset.drag, p=pt(e);drag={i,dx:S.fields[i].x-p.x,dy:S.fields[i].y-p.y};sel=i;$('pv').setPointerCapture(e.pointerId)});
+$('pv').addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e),f=S.fields[drag.i];
+  f.x=Math.round((p.x+drag.dx)*2)/2;f.y=Math.round((p.y+drag.dy)*2)/2;preview()});
+$('pv').addEventListener('pointerup',()=>{if(drag){drag=null;renderFields();done.clear()}});
+function pt(e){const s=$('pv'),q=s.createSVGPoint();q.x=e.clientX;q.y=e.clientY;return q.matrixTransform(s.getScreenCTM().inverse())}
+
+// PDF
+const hex=c=>{const n=parseInt(c.slice(1),16);return PDFLib.rgb((n>>16&255)/255,(n>>8&255)/255,(n&255)/255)};
+async function build(from,to,cross){
+  const {PDFDocument,StandardFonts,degrees,rgb}=PDFLib;
+  const doc=await PDFDocument.create(), fonts={}, W=S.w*MM, H=S.h*MM;
+  for(const f of S.fields)if(!fonts[f.font])fonts[f.font]=await doc.embedFont(StandardFonts[f.font]||StandardFonts.Helvetica);
+  // el fondo se incrusta UNA vez y todas las hojas lo reutilizan
+  let bgx=null;
+  if(BG&&$('bgon').checked)bgx=BG.type==='pdf'?(await doc.embedPdf(BG.bytes,[0]))[0]:await doc.embedJpg(BG.bytes);
+  for(let i=from;i<to;i++){
+    const pg=doc.addPage([W,H]);
+    if(bgx)BG.type==='pdf'?pg.drawPage(bgx,{x:0,y:0,width:W,height:H}):pg.drawImage(bgx,{x:0,y:0,width:W,height:H});
+    for(const f of S.fields){
+      const n=+f.start+i;if(n>f.end)continue;
+      const x=(+f.x+ +S.ox)*MM, y=(S.h-f.y-S.oy)*MM;
+      pg.drawText(txt(f,n),{x,y,size:+f.size,font:fonts[f.font],color:hex(f.color),rotate:degrees(+f.rot)});
+      if(cross){pg.drawLine({start:{x:x-8,y},end:{x:x+8,y},thickness:.3,color:rgb(0,0,0)});pg.drawLine({start:{x,y:y-8},end:{x,y:y+8},thickness:.3,color:rgb(0,0,0)})}
+    }
+  }
+  return doc.save();
+}
+function download(bytes,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+}
+const busy=on=>document.querySelectorAll('#tandas button,#test').forEach(b=>b.disabled=on);
+$('tandas').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-b]');if(!b)return;
+  if(typeof PDFLib==='undefined'){$('msg').textContent='No cargó la librería de PDF: hace falta internet la primera vez que se abre.';return}
+  const k=+b.dataset.b, a=k*S.batch, z=Math.min(total(),a+S.batch), pad=String(total()).length;
+  busy(true);$('msg').textContent=`Generando tanda ${k+1} (${z-a} hojas)…`;
+  try{download(await build(a,z),`numeracion_tanda${String(k+1).padStart(2,'0')}_hojas_${String(a+1).padStart(pad,'0')}-${String(z).padStart(pad,'0')}.pdf`);done.add(k);$('msg').textContent='';preview()}
+  catch(err){$('msg').textContent='Error: '+err.message}
+  busy(false);
+});
+$('test').onclick=async()=>{if(typeof PDFLib==='undefined')return;busy(true);
+  try{download(await build(0,1,true),'numeracion_hoja_de_prueba.pdf')}catch(err){$('msg').textContent='Error: '+err.message}busy(false)};
+
+// fondo
+const BGHINT='JPG, PNG o PDF (por ejemplo, exportado desde Corel). Se ajusta a la hoja y se guarda una sola vez por tanda. Si numerás sobre papel ya impreso, destildá "Imprimir el fondo" y queda solo como guía en la vista previa.';
+const kb=n=>n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const loadJs=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('hace falta internet'));document.head.appendChild(s)});
+const loadImg=url=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error('imagen no válida'));i.src=url});
+const blobBytes=async b=>new Uint8Array(await b.arrayBuffer());
+const toUrl=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
+let BG=null;
+
+// JPG/PNG: se reduce a 300 dpi para el tamaño de hoja y se pasa a JPG
+async function optimize(file){
+  const img=await loadImg(URL.createObjectURL(file)), iw=img.naturalWidth, ih=img.naturalHeight;
+  const tw=S.w/25.4*300, th=S.h/25.4*300, s=Math.min(1,Math.max(tw/iw,th/ih));
+  const isJpg=/jpe?g$/i.test(file.type)||/\.jpe?g$/i.test(file.name);
+  if(s>=1&&isJpg)return{type:'jpg',bytes:await blobBytes(file),url:await toUrl(file),size:file.size,px:`${iw}×${ih}`};
+  const c=document.createElement('canvas');c.width=Math.round(iw*s);c.height=Math.round(ih*s);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));
+  return{type:'jpg',bytes:await blobBytes(blob),url:await toUrl(blob),size:blob.size,px:`${c.width}×${c.height}`};
+}
+// PDF: va vectorial tal cual; solo se dibuja una imagen para la vista previa
+async function pdfPreview(bytes){
+  if(!window.pdfjsLib){await loadJs('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+  const pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise, pg=await pdf.getPage(1), v=pg.getViewport({scale:1}), vp=pg.getViewport({scale:1200/v.width});
+  const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  await pg.render({canvasContext:x,viewport:vp}).promise;return c.toDataURL('image/jpeg',.7);
+}
+function bgInfo(){
+  $('bgx').disabled=!BG;
+  $('bginfo').textContent=!BG?BGHINT:BG.type==='pdf'
+    ?`PDF vectorial · ${kb(BG.size)}. Se imprime nítido a cualquier tamaño.`
+    :`JPG ${BG.px} px · ${kb(BG.size)}${BG.size<BG.orig?` (el original pesaba ${kb(BG.orig)})`:''}.`;
+}
+$('bg').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;$('bginfo').textContent='Procesando…';
+  try{
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){const bytes=await blobBytes(f);BG={type:'pdf',bytes,url:await pdfPreview(bytes),size:f.size,orig:f.size}}
+    else BG={...await optimize(f),orig:f.size};
+    done.clear();bgInfo();preview();
+  }catch(err){BG=null;bgInfo();$('bginfo').textContent='No se pudo leer el archivo ('+err.message+').'}
+};
+$('bgx').onclick=()=>{BG=null;$('bg').value='';done.clear();bgInfo();preview()};
+$('bgon').onchange=()=>{done.clear();preview()};
+
+// tema claro / oscuro
+const setTema=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem('numerador-tema',t)}catch(e){}
+  document.querySelectorAll('#tema button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))};
+$('tema').onclick=e=>{const t=e.target.dataset.t;if(t)setTema(t)};
+setTema(document.documentElement.dataset.theme);
+
+renderPage();renderFields();bgInfo();preview();
+}
+</script>
+</body>
+</html>
